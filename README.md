@@ -79,7 +79,7 @@ npm run sync
   literal text "Hammond" or "Mandeville" (case-insensitive). If a plan gets
   renamed to drop that word, contacts on it will stop resolving a location.
   Contacts with no enrollment yet (brand new leads) are synced with the
-  `LOCATION` field left blank.
+  `Facility` field left blank.
 - **New-contact consent**: `MAILCHIMP_STATUS_IF_NEW` (default `subscribed`)
   controls the subscribe status applied the first time Mailchimp sees a
   given email. Only set this to `subscribed` if you have a lawful basis to
@@ -87,3 +87,9 @@ npm run sync
   (CAN-SPAM/GDPR/etc.) before changing it.
 - **Staff accounts** (admin/coach/frontdesk/superuser roles) are never
   synced.
+- **Keeping the schedule alive**: GitHub automatically disables a scheduled
+  workflow after 60 days with no repository activity (commits/pushes) —
+  running on schedule doesn't count as activity by itself. If this repo goes
+  two months without any commits, push something (even a trivial one, like
+  this note) to reset the clock, or check Settings → Actions → General that
+  the workflow shows as enabled.
