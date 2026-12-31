@@ -1,7 +1,10 @@
 # PushPress → Mailchimp Sync
 
 Keeps Mailchimp in sync with PushPress Core contacts: first name, last name,
-and member status (`lead` / `non-member` / `ex-member` / `member`).
+and member status (`lead` / `non-member` / `ex-member` / `member`). The
+business runs a single location (Hammond); contacts tied to a Mandeville
+plan are excluded from the sync entirely (see "Single-location filtering"
+below).
 
 ## How it works
 
@@ -10,13 +13,32 @@ not a webhook — no server to host or maintain. Every run:
 
 1. Pages through every PushPress customer.
 2. Keeps only leads/non-members/ex-members/members (skips staff accounts).
-3. Upserts the contact into your Mailchimp audience by email — creating them
-   if new, updating them if they already exist. This is idempotent, so a
-   flaky run or an overlapping run never causes duplicates or corruption.
+3. For each one, looks up their most relevant subscription (active, or most
+   recent if none is active) and checks its plan name for "Mandeville" —
+   if it matches, that contact is skipped entirely (not synced, not
+   updated, not removed from Mailchimp either — see below).
+4. Upserts everyone else into your Mailchimp audience by email — creating
+   them if new, updating them if they already exist. This is idempotent, so
+   a flaky run or an overlapping run never causes duplicates or corruption.
 
 Because every run reconciles the *entire* audience from scratch, a single
 missed or failed run only means data is briefly stale — it self-heals on
 the next run instead of silently drifting like a one-shot webhook would.
+
+## Single-location filtering
+
+Checked by substring match on the plan name (not equality), so a future
+rename of Hammond's plans doesn't matter — only an explicit "Mandeville"
+match excludes someone. A contact with **no plan yet** (e.g. a brand new
+lead who hasn't picked one) is never excluded by this check; only a
+confirmed Mandeville match is.
+
+This only controls whether a contact is *pulled into* Mailchimp going
+forward — it does not write a facility/location field or tag into
+Mailchimp, and it does not remove or unsubscribe anyone already there from
+before this filter existed. If you want existing Mandeville-tagged
+contacts cleaned out of Mailchimp, that's a separate one-time cleanup, not
+something this sync does automatically.
 
 ## One-time setup
 
@@ -55,10 +77,11 @@ immediately, use the "Run workflow" button under the Actions tab
 Per-contact failures (typo'd emails, etc.) are printed in the job log but
 don't fail the run or trigger a "run failed" email — a few bad records is
 normal. The run only shows as failed (red ✗ / failure notification) if
-**nothing** synced at all, or if **more than 10%** of contacts failed,
-either of which points to something systemic (bad credentials, API outage)
-rather than a handful of bad records. Adjust `FAILURE_RATE_THRESHOLD` in
-`src/sync.ts` if you want a stricter or looser cutoff.
+**nothing** synced at all, or if **more than 10%** of attempted contacts
+failed (Mandeville exclusions don't count as attempts), either of which
+points to something systemic (bad credentials, API outage) rather than a
+handful of bad records. Adjust `FAILURE_RATE_THRESHOLD` in `src/sync.ts`
+if you want a stricter or looser cutoff.
 
 ## Local development
 
