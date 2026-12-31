@@ -1,13 +1,8 @@
 import { runWithConcurrency } from "./concurrency.js";
 import { writeJobSummary } from "./jobSummary.js";
-import { extractFacility, isSyncable, statusLabel } from "./mapping.js";
+import { isSyncable, statusLabel } from "./mapping.js";
 import { createMailchimpConfig, upsertMember } from "./mailchimp.js";
-import {
-  createPushPressClient,
-  fetchAllCustomers,
-  fetchPlanName,
-  fetchRelevantEnrollment,
-} from "./pushpress.js";
+import { createPushPressClient, fetchAllCustomers } from "./pushpress.js";
 
 const CONCURRENCY = 5;
 
@@ -33,23 +28,11 @@ export async function runSync(): Promise<void> {
 
   await runWithConcurrency(syncable, CONCURRENCY, async (customer) => {
     try {
-      // Only members carry a facility - skip the enrollment/plan lookups entirely
-      // for leads/non-members/ex-members.
-      const enrollment =
-        customer.role === "member"
-          ? await fetchRelevantEnrollment(pushPress, customer.id)
-          : undefined;
-      const planName = enrollment?.planId
-        ? await fetchPlanName(pushPress, enrollment.planId)
-        : null;
-      const facility = extractFacility(customer.role, planName);
-
       await upsertMember(mailchimp, {
         email: customer.email,
         firstName: customer.name.first,
         lastName: customer.name.last,
         status: statusLabel(customer.role!),
-        facility,
       });
       succeeded++;
     } catch (error) {

@@ -1,9 +1,7 @@
 # PushPress → Mailchimp Sync
 
 Keeps Mailchimp in sync with PushPress Core contacts: first name, last name,
-member status (`lead` / `non-member` / `ex-member` / `member`), and facility
-location (`Hammond` / `Mandeville`, inferred from the customer's subscription
-plan name).
+and member status (`lead` / `non-member` / `ex-member` / `member`).
 
 ## How it works
 
@@ -12,10 +10,7 @@ not a webhook — no server to host or maintain. Every run:
 
 1. Pages through every PushPress customer.
 2. Keeps only leads/non-members/ex-members/members (skips staff accounts).
-3. For each one, looks up their most relevant subscription (active, or most
-   recent if none is active) and resolves its plan name to figure out
-   `Hammond` or `Mandeville`.
-4. Upserts the contact into your Mailchimp audience by email — creating them
+3. Upserts the contact into your Mailchimp audience by email — creating them
    if new, updating them if they already exist. This is idempotent, so a
    flaky run or an overlapping run never causes duplicates or corruption.
 
@@ -36,10 +31,10 @@ your company ID.
 - Audience/List ID: Mailchimp → Audience → Settings → Audience name and defaults.
 
 The sync writes to your audience's existing **Member Status** (`MBRSTATUS`)
-and **Facility** (`MMERGE26`) merge fields — it does not create fields, so if
-you're setting this up on a different Mailchimp audience than the one this
-was built for, check `STATUS_MERGE_TAG`/`FACILITY_MERGE_TAG` in
-`src/mailchimp.ts` match your audience's actual merge tags first.
+merge field — it does not create fields, so if you're setting this up on a
+different Mailchimp audience than the one this was built for, check
+`STATUS_MERGE_TAG` in `src/mailchimp.ts` matches your audience's actual
+merge tag.
 
 ### 3. Add repo secrets
 
@@ -75,11 +70,6 @@ npm run sync
 
 ## Notes / things worth knowing
 
-- **Facility location** comes entirely from the plan name containing the
-  literal text "Hammond" or "Mandeville" (case-insensitive). If a plan gets
-  renamed to drop that word, contacts on it will stop resolving a location.
-  Contacts with no enrollment yet (brand new leads) are synced with the
-  `Facility` field left blank.
 - **New-contact consent**: `MAILCHIMP_STATUS_IF_NEW` (default `subscribed`)
   controls the subscribe status applied the first time Mailchimp sees a
   given email. Only set this to `subscribed` if you have a lawful basis to
