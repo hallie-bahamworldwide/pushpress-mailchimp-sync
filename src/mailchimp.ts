@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { requireEnv } from "./env.js";
-import { FACILITIES, facilityMergeValue, type Facility } from "./mapping.js";
 
 export type MailchimpConfig = {
   apiKey: string;
@@ -86,12 +85,11 @@ async function mailchimpRequest(
   throw new Error(`Mailchimp ${init?.method ?? "GET"} ${path}: unreachable retry state`);
 }
 
-// These map to pre-existing merge fields in the audience (Settings > Audience
-// fields and *|MERGE|* tags) - "Member Status" and "Facility" respectively.
-// Do not auto-create fields here: doing so previously created unused
-// duplicates ("STATUS"/"LOCATION") alongside the real ones below.
+// Maps to the pre-existing "Member Status" merge field in the audience
+// (Settings > Audience fields and *|MERGE|* tags). Do not auto-create fields
+// here: doing so previously created an unused duplicate ("STATUS") alongside
+// the real one.
 const STATUS_MERGE_TAG = "MBRSTATUS";
-const FACILITY_MERGE_TAG = "MMERGE26";
 
 export function subscriberHash(email: string): string {
   return createHash("md5").update(email.trim().toLowerCase()).digest("hex");
@@ -102,8 +100,6 @@ export type ContactUpsert = {
   firstName: string;
   lastName: string;
   status: string;
-  /** Only members carry a facility; leads/non-members/ex-members are undefined. */
-  facility: Facility | undefined;
 };
 
 /** Idempotent create-or-update of a single contact, keyed by email. */
@@ -113,9 +109,6 @@ export async function upsertMember(config: MailchimpConfig, contact: ContactUpse
     FNAME: contact.firstName,
     LNAME: contact.lastName,
     [STATUS_MERGE_TAG]: contact.status,
-    // The Facility field is a Mailchimp dropdown restricted to "H"/"M". Sending
-    // "" clears it for anyone who isn't currently a member at a known facility.
-    [FACILITY_MERGE_TAG]: contact.facility ? facilityMergeValue(contact.facility) : "",
   };
 
   await mailchimpRequest(config, `/lists/${config.listId}/members/${hash}`, {
@@ -125,28 +118,5 @@ export async function upsertMember(config: MailchimpConfig, contact: ContactUpse
       status_if_new: config.statusIfNew,
       merge_fields: mergeFields,
     }),
-  });
-
-  await syncFacilityTags(config, hash, contact.facility);
-}
-
-/**
- * Applies the Hammond/Mandeville tag matching the contact's current facility
- * and removes the other one, so tags never go stale as people change
- * facilities or membership status.
- */
-async function syncFacilityTags(
-  config: MailchimpConfig,
-  subscriberHashValue: string,
-  facility: Facility | undefined,
-): Promise<void> {
-  const tags = FACILITIES.map((name) => ({
-    name,
-    status: name === facility ? "active" : "inactive",
-  }));
-
-  await mailchimpRequest(config, `/lists/${config.listId}/members/${subscriberHashValue}/tags`, {
-    method: "POST",
-    body: JSON.stringify({ tags }),
   });
 }
