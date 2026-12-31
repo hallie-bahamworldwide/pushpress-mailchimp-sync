@@ -8,17 +8,20 @@ import { appendFileSync } from "node:fs";
 export function writeJobSummary(summary: {
   fetched: number;
   syncable: number;
+  excludedMandeville: number;
   succeeded: number;
   failures: Array<{ email: string; error: string }>;
 }): void {
   const summaryPath = process.env["GITHUB_STEP_SUMMARY"];
   if (!summaryPath) return;
 
+  const attempted = summary.syncable - summary.excludedMandeville;
   const lines: string[] = [
     "## PushPress → Mailchimp Sync",
     "",
     `Fetched **${summary.fetched}** PushPress contacts, **${summary.syncable}** syncable.`,
-    `Synced **${summary.succeeded}/${summary.syncable}** contacts to Mailchimp.`,
+    `Excluded **${summary.excludedMandeville}** Mandeville contact(s).`,
+    `Synced **${summary.succeeded}/${attempted}** remaining contacts to Mailchimp.`,
   ];
 
   if (summary.failures.length > 0) {

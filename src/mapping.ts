@@ -22,3 +22,15 @@ const STATUS_LABELS: Record<string, string> = {
 export function statusLabel(role: string): string {
   return STATUS_LABELS[role] ?? role;
 }
+
+/**
+ * The business now runs a single location (Hammond); Mandeville is being
+ * wound down and its contacts should no longer be pulled into Mailchimp at
+ * all. Checked by substring match on the plan name (not equality), so a
+ * future rename of Hammond's plans doesn't matter - only an explicit
+ * "Mandeville" match excludes someone. A contact with no plan yet (e.g. a
+ * brand new lead) is never excluded by this check.
+ */
+export function isMandevillePlan(planName: string | null | undefined): boolean {
+  return !!planName && planName.toLowerCase().includes("mandeville");
+}
